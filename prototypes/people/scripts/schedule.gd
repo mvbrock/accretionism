@@ -28,11 +28,6 @@ func next_trip_of(ship: Transport, after_day: float) -> Trip:
 	return _first_trip_of(ship, _first_departing_after(after_day))
 
 
-## A trip departing at this very day counts as yet to leave.
-func has_departure_of(ship: Transport, from_day: float) -> bool:
-	return _first_trip_of(ship, _first_departing_from(from_day)) != null
-
-
 func _first_trip_of(ship: Transport, start: int) -> Trip:
 	for i in range(start, trips.size()):
 		if trips[i].ship == ship:

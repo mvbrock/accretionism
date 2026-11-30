@@ -34,9 +34,6 @@ func test_schedule_sorted_and_covers_window() -> void:
 			assert_true(not ship_trips.is_empty(), "%s has trips" % ship.name)
 			assert_true(ship_trips.back().depart_day <= WINDOW_END, "%s plans nothing past the window" % ship.name)
 			assert_true(ship_trips.back().arrive_day > WINDOW_END - 800.0 / 2.0, "%s is planned to the window's end" % ship.name)
-	for ship in planned.fleet.transports:
-		if planned.fleet.service_of[ship] in [Fleet.Service.STANDBY, Fleet.Service.SPARE]:
-			assert_true(_trips_of(planned.schedule, ship).is_empty(), "%s has no service trips" % ship.name)
 
 
 func test_shuttle_alternates_with_turnaround() -> void:
@@ -49,7 +46,6 @@ func test_shuttle_alternates_with_turnaround() -> void:
 		assert_true(ship_trips[i].to == ship_trips[i - 1].from, "trip %d returns" % i)
 		assert_near(ship_trips[i].depart_day - ship_trips[i - 1].arrive_day, Config.SHUTTLE_TURNAROUND_DAYS, 1e-6, "turnaround %d" % i)
 		assert_true(ship_trips[i].seats == 20, "shuttle seats")
-		assert_true(ship_trips[i].kind == Trip.Kind.SERVICE, "service kind")
 
 
 func test_shuttles_at_one_body_never_share_a_departure_time() -> void:

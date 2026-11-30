@@ -5,7 +5,7 @@ extends RefCounted
 ## time order, so the same run comes out of one big step or many small ones.
 
 ## What kind of point it is. At one instant, a lower value goes first.
-enum Order { ARRIVAL, DEPARTURE, TIMER, DAILY, RESCUE }
+enum Order { ARRIVAL, DEPARTURE, TIMER, DAILY }
 
 ## The parties' own timers, each a field of Party holding the day it fires.
 ## A fired timer is reset to -INF, so a timer still set is a hold on its party.
@@ -25,14 +25,6 @@ var rng := RandomNumberGenerator.new()
 ## parties retry their routes.
 var on_daily: Array[Callable] = []
 var docking_failure_until := {}
-## Each cycler's FIFO queue of parties waiting for a rescue transport, and the
-## simulated days it has had no standby or spare docked. Rescues owns both.
-var rescue_queues: Dictionary[Cycler, Array] = {}
-var standby_gap: Dictionary[Cycler, float] = {}
-## Cyclers whose rescue queue is looked at before time moves on, so every request
-## made at one instant is served together.
-var rescues_due: Array[Cycler] = []
-## Adds trips the dispatcher was not asked for at set-up, such as rescues.
 var dispatcher: Dispatcher
 
 ## Schedule trips before this index have already departed.
@@ -57,7 +49,6 @@ func _init(warmup := true, incidents := true) -> void:
 	if incidents:
 		Incidents.install(self)
 		Malfunctions.install(self)
-		Rescues.install(self)
 	if warmup:
 		advance_to(0.0)
 
@@ -153,8 +144,6 @@ func _candidate_points(limit: float) -> Array[Dictionary]:
 	points.append_array(_timer_points(limit))
 	if _next_whole_day <= limit:
 		points.append({t = float(_next_whole_day), order = Order.DAILY, seq = 0, kind = "daily"})
-	if not rescues_due.is_empty():
-		points.append({t = day, order = Order.RESCUE, seq = 0, kind = "rescue"})
 	return points
 
 
@@ -197,8 +186,6 @@ func _process(point: Dictionary) -> void:
 			_fire_timer(point.subject, point.kind, point.t)
 		Order.DAILY:
 			_new_day(point.t)
-		Order.RESCUE:
-			Rescues.serve_due(self)
 
 
 func _depart(trip: Trip, t: float) -> void:
@@ -220,10 +207,7 @@ func _board(party: Party, trip: Trip, t: float) -> void:
 	party.aboard = trip
 	if is_same(trip.from, party.must_leave):
 		party.must_leave = null
-	if trip.kind == Trip.Kind.RESCUE:
-		party.write(t, "Evacuated from %s by %s" % [Fleet.target_name(party.place), trip.ship.name], "rescue")
-	else:
-		party.write(t, "Boarded %s at %s" % [trip.ship.name, Fleet.target_name(party.place)], "booked trip")
+	party.write(t, "Boarded %s at %s" % [trip.ship.name, Fleet.target_name(party.place)], "booked trip")
 
 
 func _arrive(trip: Trip, t: float) -> void:
@@ -244,7 +228,6 @@ func _arrive(trip: Trip, t: float) -> void:
 			party.state = Party.State.TRAVELLING
 		else:
 			_disembark(party, trip, t)
-	Rescues.on_arrival(self, trip)
 
 
 ## The party stays aboard and takes the ship's `next` trip, which it books even
@@ -360,7 +343,7 @@ func _new_day(t: float) -> void:
 
 
 func _is_on_hold(party: Party, t: float) -> bool:
-	return party.stable_until > t or party.hospital_until > t or party.exit_retry_at > t or party.awaiting_rescue
+	return party.stable_until > t or party.hospital_until > t or party.exit_retry_at > t
 
 
 func _retry_route(party: Party, t: float) -> void:

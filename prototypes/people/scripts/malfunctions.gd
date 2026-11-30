@@ -40,7 +40,7 @@ static func exit_groups(sim: Sim, cycler: Cycler) -> Array[Array]:
 	var groups: Array[Array] = []
 	var group_of_flyby := {}
 	for trip in sim.schedule.departing_after(sim.day):
-		if not is_same(trip.from, cycler) or trip.kind != Trip.Kind.SERVICE or trip.blocked:
+		if not is_same(trip.from, cycler) or trip.blocked:
 			continue
 		var flyby: float = cycler.leg_at(trip.depart_day).start_day
 		if not group_of_flyby.has(flyby):
@@ -52,7 +52,7 @@ static func exit_groups(sim: Sim, cycler: Cycler) -> Array[Array]:
 
 static func resume_exit(sim: Sim, party: Party) -> void:
 	var is_waiting := party.state == Party.State.HELD and party.route.is_empty() and party.aboard == null \
-			and party.place is Cycler and not party.is_on_medical_route(sim.day) and not party.awaiting_rescue
+			and party.place is Cycler and not party.is_on_medical_route(sim.day)
 	if is_waiting:
 		_leave_cycler(sim, party, party.place)
 
@@ -82,7 +82,7 @@ static func _fail_transport_docking(sim: Sim, ship: Transport) -> void:
 	var arriving := sim.trip_in_flight(ship)
 	if arriving == null:
 		arriving = sim.schedule.next_trip_of(ship, sim.day)
-	if arriving == null or arriving.kind != Trip.Kind.SERVICE:
+	if arriving == null:
 		return
 	var following := sim.schedule.next_trip_of(ship, arriving.arrive_day)
 	var closed: Array[Trip] = [arriving]
@@ -100,8 +100,6 @@ static func _fail_cycler_docking(sim: Sim, cycler: Cycler) -> void:
 	var until: float = cycler.leg_at(sim.day).end_day + Config.TENDER_LINGER_DAYS
 	var closed: Array[Trip] = []
 	for trip in sim.schedule.arriving_from(sim.day):
-		if trip.kind != Trip.Kind.SERVICE:
-			continue
 		var arrives: bool = is_same(trip.to, cycler) and trip.depart_day <= until
 		var leaves: bool = is_same(trip.from, cycler) and trip.depart_day >= sim.day and trip.depart_day <= until
 		if arrives and trip.docking_failure_on == null:
@@ -137,12 +135,8 @@ static func _fault_transport_life_support(sim: Sim, ship: Transport) -> void:
 
 static func _fault_cycler_life_support(sim: Sim, cycler: Cycler) -> void:
 	for party in sim.parties:
-		if party.aboard == null and is_same(party.place, cycler) and party.stable_until < sim.day and not party.awaiting_rescue:
-			if Rescues.can_serve(sim, cycler):
-				party.write(sim.day, "Life-support fault on %s; waiting for a rescue" % cycler.name, CAUSE)
-				Rescues.request(sim, party, Rescues.LIFE_SUPPORT)
-			else:
-				_leave_cycler(sim, party, cycler)
+		if party.aboard == null and is_same(party.place, cycler) and party.stable_until < sim.day:
+			_leave_cycler(sim, party, cycler)
 
 
 ## When the next flyby has no room, the party stays aboard and tries again at the flyby after.

@@ -9,10 +9,9 @@ static func build() -> Fleet:
 	for entry in Config.CYCLERS:
 		fleet.cyclers.append(Cycler.new(entry.name, Cycler.Direction[entry.direction], entry.phase_day))
 	for entry in Config.TRANSPORTS:
-		var transport := _transport_at(entry.name, entry.home, fleet.cyclers)
+		var transport := _transport_at(entry.name, entry.home)
 		fleet.transports.append(transport)
 		fleet.service_of[transport] = Fleet.Service[entry.service.to_upper()]
-		fleet.home_of[transport] = transport.host if transport.state == Transport.State.DOCKED else transport.body
 	return fleet
 
 
@@ -25,12 +24,9 @@ static func apply_settings() -> void:
 	Cycler.short_leg_days = Config.SHORT_LEG_DAYS
 
 
-static func _transport_at(transport_name: String, home: String, cyclers: Array[Cycler]) -> Transport:
+static func _transport_at(transport_name: String, home: String) -> Transport:
 	for body in Orbits.Body.values():
 		if Orbits.body_name(body) == home:
 			return Transport.parked_at(transport_name, body)
-	for cycler in cyclers:
-		if cycler.name == home:
-			return Transport.docked_to(transport_name, cycler)
-	assert(false, "home '%s' matches no body or cycler" % home)
+	assert(false, "home '%s' matches no body" % home)
 	return null

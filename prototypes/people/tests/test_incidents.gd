@@ -207,7 +207,29 @@ func test_critical_on_cycler_is_stabilized_in_infirmary() -> void:
 	assert_true(party.state == Party.State.HELD and party.place is Cycler, "it stays on the cycler")
 	sim.advance_to(party.stable_until + 0.01)
 	assert_true(party.stable_until == -INF and party.state == Party.State.TRAVELLING and not party.route.is_empty(), "when stable it is on its way off")
-	assert_true(party.route[0].kind == Trip.Kind.RESCUE, "by a rescue transport, since the cycler has a standby docked")
+	assert_true(Malfunctions.exit_groups(sim, party.place)[0].has(party.route[0]), "by a tender at the cycler's next flyby")
+	assert_true(_entry_index(party, "%s emergency; stabilized in the infirmary, leaving at the next flyby" % CONDITION) != -1, "the infirmary entry is written when it is stable")
+
+
+func test_serious_on_cycler_leaves_at_the_next_flyby() -> void:
+	var sim := _quiet_sim()
+	var party := _party_where(sim, func(p: Party) -> bool: return p.aboard == null and p.place is Cycler and p.size() >= 2)
+	var cycler: Cycler = party.place
+	var patient := party.members[1]
+	Incidents.start_emergency(sim, party, patient, CONDITION, Incidents.Severity.SERIOUS)
+	var infirmary := "stabilized in the infirmary, leaving at the next flyby"
+	for member in party.members:
+		var expected := "%s emergency; %s" % [CONDITION, infirmary] if member == patient \
+				else "%s's heart condition emergency; %s" % [patient.full_name, infirmary]
+		assert_true(member.history.any(func(entry: Dictionary) -> bool: return entry.text == expected and entry.cause == "medical emergency"),
+				"%s's history says '%s'" % [member.id, expected])
+	assert_true(party.state == Party.State.TRAVELLING and not party.route.is_empty(), "the party is on its way off")
+	assert_true(Malfunctions.exit_groups(sim, cycler)[0].has(party.route[0]), "by a tender at the next flyby")
+	var hospital: Orbits.Body = party.destination
+	assert_true(Incidents.HOSPITAL_BODIES.has(hospital), "bound for a hospital body")
+	assert_true(party.medical_return != null and party.patient == patient, "the emergency is remembered for after the stay")
+	sim.advance_to(party.route.back().arrive_day + 0.001)
+	assert_true(is_same(party.place, hospital) and party.hospital_until > sim.day, "it is admitted where the tender lands")
 
 
 func test_hospital_then_back_to_previous_destination() -> void:

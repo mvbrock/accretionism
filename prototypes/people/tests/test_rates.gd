@@ -1,7 +1,7 @@
 extends TestCase
 
 const DAYS := 365
-const NON_ROUTINE_CAUSES := ["change of mind", "medical emergency", "ship malfunction", "rescue"]
+const NON_ROUTINE_CAUSES := ["change of mind", "medical emergency", "ship malfunction"]
 
 
 ## A party's members all carry the same entries for what happens to it, so the first member stands for the party.

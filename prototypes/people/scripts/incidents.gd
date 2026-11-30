@@ -47,21 +47,14 @@ static func send_to_hospital(sim: Sim, party: Party) -> void:
 	var hospital: Orbits.Body
 	if _is_at_body(party):
 		hospital = party.place
-	elif _is_on_cycler(party):
-		hospital = Rescues.nearest_body(sim, party.place, HOSPITAL_BODIES)
 	else:
 		hospital = _nearest_hospital(sim, party)
-	var body := Fleet.target_name(hospital)
-	for member in party.members:
-		if member == party.patient:
-			member.add_history(sim.day, "%s emergency; re-routed to %s for treatment" % [party.patient_condition, body], _CAUSE)
-		else:
-			member.add_history(sim.day, "Re-routed to %s: %s's %s emergency" % [
-				body, party.patient.full_name, in_sentence(party.patient_condition)], _CAUSE)
+	if _is_on_cycler(party):
+		_write_stabilized(sim, party, "stabilized in the infirmary, leaving at the next flyby")
+	else:
+		_write_rerouted(sim, party, Fleet.target_name(hospital))
 	if _is_at_body(party):
 		sim.begin_hospital_stay(party)
-	elif _is_on_cycler(party):
-		Rescues.request(sim, party, Rescues.MEDICAL)
 	else:
 		sim.replan(party, hospital, sim.day, _CAUSE)
 
@@ -88,8 +81,7 @@ static func _roll_party_emergency(sim: Sim, party: Party) -> void:
 
 
 static func _rolls_events(sim: Sim, party: Party) -> bool:
-	return party.state != Party.State.ARRIVED and party.journey_start <= sim.day and not party.is_on_medical_route(sim.day) \
-			and not party.awaiting_rescue
+	return party.state != Party.State.ARRIVED and party.journey_start <= sim.day and not party.is_on_medical_route(sim.day)
 
 
 static func _change_of_mind_chance(party: Party) -> float:
@@ -109,12 +101,25 @@ static func _stabilize(sim: Sim, party: Party) -> void:
 	party.state = Party.State.HELD
 	party.stable_until = sim.day + sim.rng.randi_range(Config.STABLE_DAYS[0], Config.STABLE_DAYS[1])
 	var where := "aboard %s" % party.aboard.ship.name if party.aboard != null else "in the infirmary"
+	_write_stabilized(sim, party, "stabilized %s" % where)
+
+
+static func _write_stabilized(sim: Sim, party: Party, outcome: String) -> void:
 	for member in party.members:
 		if member == party.patient:
-			member.add_history(sim.day, "%s emergency; stabilized %s" % [party.patient_condition, where], _CAUSE)
+			member.add_history(sim.day, "%s emergency; %s" % [party.patient_condition, outcome], _CAUSE)
 		else:
-			member.add_history(sim.day, "%s's %s emergency; stabilized %s" % [
-				party.patient.full_name, in_sentence(party.patient_condition), where], _CAUSE)
+			member.add_history(sim.day, "%s's %s emergency; %s" % [
+				party.patient.full_name, in_sentence(party.patient_condition), outcome], _CAUSE)
+
+
+static func _write_rerouted(sim: Sim, party: Party, body: String) -> void:
+	for member in party.members:
+		if member == party.patient:
+			member.add_history(sim.day, "%s emergency; re-routed to %s for treatment" % [party.patient_condition, body], _CAUSE)
+		else:
+			member.add_history(sim.day, "Re-routed to %s: %s's %s emergency" % [
+				body, party.patient.full_name, in_sentence(party.patient_condition)], _CAUSE)
 
 
 ## The body of Earth, the Moon and Mars the party reaches soonest. With no route

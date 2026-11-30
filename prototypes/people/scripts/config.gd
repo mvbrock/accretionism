@@ -16,39 +16,38 @@ const CYCLERS := [
 	{"name": "Aldrin VI", "direction": "DOWN", "phase_day": 650},
 ]
 
-## `service` is "shuttle", "tender", "express", "standby" or "spare". `home` is
-## a body name, or the cycler name a standby ship is docked to.
+## `service` is "shuttle", "tender" or "express". `home` is a body name.
 const TRANSPORTS: Array[Dictionary] = [
 	{"name": "Kestrel", "service": "shuttle", "home": "Earth"},
 	{"name": "Heron", "service": "shuttle", "home": "Earth"},
 	{"name": "Osprey", "service": "shuttle", "home": "Earth"},
 	{"name": "Wren", "service": "shuttle", "home": "Earth"},
+	{"name": "Godwit", "service": "shuttle", "home": "Earth"},
 	{"name": "Swift", "service": "shuttle", "home": "Moon"},
 	{"name": "Falcon", "service": "shuttle", "home": "Moon"},
 	{"name": "Merlin", "service": "shuttle", "home": "Moon"},
 	{"name": "Harrier", "service": "shuttle", "home": "Moon"},
+	{"name": "Puffin", "service": "shuttle", "home": "Moon"},
 	{"name": "Plover", "service": "tender", "home": "Earth"},
 	{"name": "Egret", "service": "tender", "home": "Earth"},
 	{"name": "Ibis", "service": "tender", "home": "Earth"},
 	{"name": "Tern", "service": "tender", "home": "Earth"},
 	{"name": "Petrel", "service": "tender", "home": "Earth"},
+	{"name": "Shrike", "service": "tender", "home": "Earth"},
+	{"name": "Sparrow", "service": "tender", "home": "Earth"},
 	{"name": "Gannet", "service": "tender", "home": "Mars"},
 	{"name": "Curlew", "service": "tender", "home": "Mars"},
 	{"name": "Dunlin", "service": "tender", "home": "Mars"},
 	{"name": "Lark", "service": "tender", "home": "Mars"},
 	{"name": "Finch", "service": "tender", "home": "Mars"},
+	{"name": "Martin", "service": "tender", "home": "Mars"},
+	{"name": "Kite", "service": "tender", "home": "Mars"},
 	{"name": "Linnet", "service": "express", "home": "Earth"},
 	{"name": "Robin", "service": "express", "home": "Earth"},
+	{"name": "Hobby", "service": "express", "home": "Earth"},
 	{"name": "Starling", "service": "express", "home": "Mars"},
 	{"name": "Thrush", "service": "express", "home": "Mars"},
-	{"name": "Shrike", "service": "standby", "home": "Aldrin I"},
-	{"name": "Sparrow", "service": "standby", "home": "Aldrin II"},
-	{"name": "Martin", "service": "standby", "home": "Aldrin III"},
-	{"name": "Kite", "service": "standby", "home": "Aldrin IV"},
-	{"name": "Hobby", "service": "standby", "home": "Aldrin V"},
-	{"name": "Avocet", "service": "standby", "home": "Aldrin VI"},
-	{"name": "Godwit", "service": "spare", "home": "Earth"},
-	{"name": "Puffin", "service": "spare", "home": "Mars"},
+	{"name": "Avocet", "service": "express", "home": "Mars"},
 ]
 
 const CYCLER_SEATS := 400
@@ -56,8 +55,6 @@ const SEATS := {
 	Fleet.Service.SHUTTLE: 20,
 	Fleet.Service.TENDER: 20,
 	Fleet.Service.EXPRESS: 8,
-	Fleet.Service.STANDBY: 20,
-	Fleet.Service.SPARE: 20,
 }
 
 const WINDOW_DAYS := 800.0
@@ -67,7 +64,6 @@ const ARRIVED_LINGER_DAYS := 10.0
 
 const SHUTTLE_TURNAROUND_DAYS := 0.5
 const EXPRESS_TURNAROUND_DAYS := 3.0
-const RESCUE_TURNAROUND_DAYS := 1.0
 ## The i-th ship of a service at one body first departs i times this after the warm-up starts.
 const SHUTTLE_STAGGER_DAYS := 0.35
 const EXPRESS_STAGGER_DAYS := 12.0

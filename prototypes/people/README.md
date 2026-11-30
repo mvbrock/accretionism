@@ -3,7 +3,7 @@
 Three hundred passengers travel in parties between Earth, the Moon and Mars on transit's fleet of
 cyclers and transports. A sortable, filterable table lists everyone with their location and progress;
 a detail panel on the right shows the selected passenger's journey, party, health, relationships and
-history. Events (changes of mind, medical emergencies, malfunctions, rescues) re-route parties as the
+history. Events (changes of mind, medical emergencies, malfunctions) re-route parties as the
 clock runs. The UI only watches; it never changes the sim. Design: `docs/design.md`.
 
 ## Run
