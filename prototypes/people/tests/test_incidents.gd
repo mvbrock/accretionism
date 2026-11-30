@@ -23,10 +23,6 @@ func _is_at_body(party: Party) -> bool:
 	return party.aboard == null and not party.place is Cycler
 
 
-func _is_aboard_transport_with_next_trip(sim: Sim, party: Party) -> bool:
-	return party.aboard != null and sim.schedule.next_trip_of(party.aboard.ship, party.aboard.arrive_day) != null
-
-
 func _history_texts(party: Party) -> Array[String]:
 	var texts: Array[String] = []
 	for entry in party.members[0].history:
@@ -151,52 +147,76 @@ func test_serious_at_body_starts_stay() -> void:
 	assert_true(_entry_index(party, "Admitted to hospital at %s" % Fleet.target_name(body)) != -1, "the admission is written")
 
 
-func test_critical_rides_past_stops_then_reroutes() -> void:
+func _is_aboard_to_body(party: Party) -> bool:
+	return party.aboard != null and not party.aboard.to is Cycler and party.route.size() == 1 and is_same(party.destination, party.aboard.to)
+
+
+func test_critical_at_body_starts_stay() -> void:
 	var sim := _quiet_sim()
-	var party := _party_where(sim, func(p: Party) -> bool: return _is_aboard_transport_with_next_trip(sim, p))
-	var trip := party.aboard
-	var next := sim.schedule.next_trip_of(trip.ship, trip.arrive_day)
-	var old_destination := party.destination
-	next.booked = next.seats
+	var party := _party_where(sim, func(p: Party) -> bool: return _is_at_body(p) and p.state == Party.State.TRAVELLING and not p.route.is_empty())
+	var body: Orbits.Body = party.place
 	Incidents.start_emergency(sim, party, party.members[0], CONDITION, Incidents.Severity.CRITICAL)
-	assert_true(party.state == Party.State.HELD and party.route.is_empty(), "it is HELD with no route")
-	assert_true(sim.progress(party) == -1.0, "and shows no progress")
-	assert_true(party.stable_until >= sim.day + 5.0 and party.stable_until <= sim.day + 20.0, "stable in 5 to 20 days")
+	assert_true(party.stable_until == -INF, "there is no hold at a body")
+	assert_true(party.hospital_until > sim.day and is_same(party.destination, body), "the hospital stay starts at once")
+	assert_true(_entry_index(party, "Admitted to hospital at %s" % Fleet.target_name(body)) != -1, "the admission is written")
+
+
+func test_critical_aboard_transport_holds_where_it_gets_off() -> void:
+	var sim := _quiet_sim()
+	var party := _party_where(sim, _is_aboard_to_body)
+	var trip := party.aboard
+	var old_destination := party.destination
+	var booked := trip.booked
+	Incidents.start_emergency(sim, party, party.members[0], CONDITION, Incidents.Severity.CRITICAL)
+	assert_true(party.state == Party.State.HELD and party.route.size() == 1 and party.route[0] == trip, "it is HELD, keeping its trip")
+	assert_true(trip.booked == booked, "its seats on the trip stay booked")
 	assert_true(party.medical_return == old_destination, "it remembers where it was going")
 	var stable_until := party.stable_until
+	assert_true(stable_until >= trip.arrive_day + 5.0 and stable_until <= trip.arrive_day + 20.0, "the hold is 5 to 20 days from where it gets off")
+	assert_true(_entry_index(party, "%s emergency; stabilized aboard %s, getting off at %s" % [
+			CONDITION, trip.ship.name, Fleet.target_name(trip.to)]) != -1, "the entry says where it gets off")
+	sim.advance_to(trip.arrive_day - 0.01)
+	assert_true(party.aboard == trip and party.stable_until == stable_until, "still aboard, and the hold has not started, just before the stop")
 	sim.advance_to(trip.arrive_day + 0.001)
-	assert_true(party.aboard == next, "it stays aboard and takes the ship's next trip")
-	assert_true(next.booked == next.seats + party.size(), "even past the seats")
-	assert_true(party.done_trips.has(trip) and party.route.is_empty(), "the stop it rode past is behind it")
+	assert_true(party.aboard == null and is_same(party.place, trip.to) and party.done_trips.has(trip), "it gets off at the trip's destination")
+	assert_true(party.state == Party.State.HELD and party.route.is_empty(), "and stays held with no route")
+	assert_true(party.stable_until == stable_until and party.hospital_until == -INF, "the hold goes on there, with no hospital stay yet, even at its destination")
+	assert_true(sim.schedule.trips.all(func(t: Trip) -> bool: return t.booked <= t.seats), "no trip is overbooked")
 	sim.advance_to(stable_until - 0.01)
-	assert_true(party.stable_until == stable_until and party.state == Party.State.HELD, "still stabilizing just before")
-	assert_true(party.aboard != null and is_same(party.destination, old_destination), "still aboard and not re-routed")
-	sim.advance_to(stable_until + 0.01)
-	assert_true(party.stable_until == -INF, "the stable period is over")
-	assert_true(party.medical_return == old_destination or party.hospital_until > -INF, "it is on its way to a hospital")
-	var rerouted := _history_texts(party).filter(func(text: String) -> bool: return text.contains("re-routed to"))
-	assert_true(rerouted.size() == 1, "it is re-routed once, when stable")
+	assert_true(party.aboard == null and is_same(party.place, trip.to) and party.hospital_until == -INF, "it stays where it got off for the whole hold")
 
 
-func test_critical_stable_ending_while_docked_at_body_gets_off_there() -> void:
+func test_critical_hold_end_is_handled_as_serious() -> void:
 	var sim := _quiet_sim()
-	var party := _party_where(sim, func(p: Party) -> bool:
-		if p.aboard == null or p.aboard.to is Cycler:
-			return false
-		var next := sim.schedule.next_trip_of(p.aboard.ship, p.aboard.arrive_day)
-		return next != null and next.depart_day > p.aboard.arrive_day + 0.01)
+	var party := _party_where(sim, _is_aboard_to_body)
 	var trip := party.aboard
-	var next := sim.schedule.next_trip_of(trip.ship, trip.arrive_day)
-	next.booked = next.seats
+	var old_destination := party.destination
 	Incidents.start_emergency(sim, party, party.members[0], CONDITION, Incidents.Severity.CRITICAL)
-	party.stable_until = (trip.arrive_day + next.depart_day) / 2.0
-	sim.advance_to(trip.arrive_day + 0.001)
-	assert_true(party.aboard == next, "it is riding on, docked")
 	sim.advance_to(party.stable_until + 0.001)
-	assert_true(party.aboard == null and is_same(party.place, trip.to), "it gets off at the body the ship is docked at")
-	assert_true(next.booked == next.seats, "its seats on the next trip are given back")
-	assert_true(party.hospital_until > sim.day and party.state == Party.State.HELD, "the hospital stay starts there")
+	assert_true(party.stable_until == -INF, "the hold is over")
+	assert_true(party.hospital_until > sim.day and is_same(party.destination, trip.to), "the hospital stay starts where it got off")
 	assert_true(_entry_index(party, "Admitted to hospital at %s" % Fleet.target_name(trip.to)) != -1, "the admission is written")
+	sim.advance_to(party.hospital_until + 0.001)
+	assert_true(is_same(party.destination, old_destination) and party.medical_return == null, "after the stay it goes on to its old destination")
+
+
+func test_critical_hold_end_on_cycler_leaves_at_the_next_flyby() -> void:
+	var sim := _quiet_sim()
+	var is_aboard_to_cycler := func(p: Party) -> bool: return p.aboard != null and p.aboard.to is Cycler
+	var party := _party_where(sim, is_aboard_to_cycler)
+	for _day in 300:
+		if party != null:
+			break
+		sim.advance_to(sim.day + 1.0)
+		party = _party_where(sim, is_aboard_to_cycler)
+	assert_true(party != null, "a party is on its way to a cycler within 300 days")
+	var trip := party.aboard
+	Incidents.start_emergency(sim, party, party.members[0], CONDITION, Incidents.Severity.CRITICAL)
+	sim.advance_to(trip.arrive_day + 0.001)
+	assert_true(party.aboard == null and is_same(party.place, trip.to) and party.state == Party.State.HELD, "it is held aboard the cycler")
+	sim.advance_to(party.stable_until + 0.001)
+	assert_true(party.state == Party.State.TRAVELLING and Malfunctions.exit_groups(sim, trip.to)[0].has(party.route[0]), "when the hold ends it leaves by the next tender")
+	assert_true(_entry_index(party, "%s emergency; stabilized in the infirmary, leaving at the next flyby" % CONDITION) != -1, "as a SERIOUS emergency does")
 
 
 func test_critical_on_cycler_is_stabilized_in_infirmary() -> void:

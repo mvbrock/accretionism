@@ -205,27 +205,9 @@ func _board(party: Party, trip: Trip, t: float) -> void:
 
 func _arrive(trip: Trip, t: float) -> void:
 	_in_flight.erase(trip)
-	var next := schedule.next_trip_of(trip.ship, t)
 	for party in parties:
-		if party.aboard != trip:
-			continue
-		# A tie counts as still stable: the stable_until timer fires right after and the party steps off.
-		if next != null and party.stable_until >= t:
-			_ride_on(party, trip, next, t, "Staying aboard %s past %s: %s's %s emergency" % [
-				trip.ship.name, Fleet.target_name(trip.to), party.patient.full_name, Incidents.in_sentence(party.patient_condition)],
-				"medical emergency")
-		else:
+		if party.aboard == trip:
 			_disembark(party, trip, t)
-
-
-## The party stays aboard and takes the ship's `next` trip, which it books even
-## when the trip has no seats left.
-func _ride_on(party: Party, trip: Trip, next: Trip, t: float, text: String, cause: String) -> void:
-	party.done_trips.append(trip)
-	party.place = trip.to
-	party.aboard = next
-	next.booked += party.size()
-	party.write(t, text, cause)
 
 
 func _disembark(party: Party, trip: Trip, t: float) -> void:
@@ -236,6 +218,9 @@ func _disembark(party: Party, trip: Trip, t: float) -> void:
 	if trip.to is Cycler:
 		party.write(t, "Boarded %s" % trip.to.name, "booked trip")
 	if not party.route.is_empty():
+		return
+	if party.stable_until > t:
+		# A critical patient's hold starts here and ends in the stable_until timer.
 		return
 	if is_same(party.place, party.destination):
 		if party.medical_return != null:
@@ -260,13 +245,6 @@ func begin_hospital_stay(party: Party) -> void:
 	party.state = Party.State.HELD
 	party.hospital_until = day + rng.randi_range(Config.HOSPITAL_STAY_DAYS[0], Config.HOSPITAL_STAY_DAYS[1])
 	party.write(day, "Admitted to hospital at %s" % Fleet.target_name(party.place), "medical emergency")
-
-
-## A riding party whose ship has not left its stop gets off there, where its place already is.
-func _step_off_if_docked(party: Party) -> void:
-	if party.aboard != null and not _in_flight.has(party.aboard):
-		party.aboard.booked -= party.size()
-		party.aboard = null
 
 
 func _discharge(party: Party, t: float) -> void:
@@ -294,7 +272,6 @@ func _fire_timer(party: Party, kind: String, t: float) -> void:
 		"arrived_until":
 			_set_off(party, _other_body(party.place), t, "new journey")
 		"stable_until":
-			_step_off_if_docked(party)
 			Incidents.send_to_hospital(self, party)
 		"hospital_until":
 			_discharge(party, t)

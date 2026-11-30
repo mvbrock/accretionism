@@ -95,13 +95,19 @@ static func _years_at_risk(passenger: Passenger) -> int:
 	return maxi(0, passenger.age - Config.AGE_RISK_START_YEAR)
 
 
-## A critical patient can't be moved, so the party stays where it is until the stable period ends.
+## A critical patient can't be moved, so the party is held until the stable period ends.
+## Aboard a transport it keeps its trip, and the period starts when it gets off.
 static func _stabilize(sim: Sim, party: Party) -> void:
 	Planner.cancel(party)
 	party.state = Party.State.HELD
-	party.stable_until = sim.day + sim.rng.randi_range(Config.STABLE_DAYS[0], Config.STABLE_DAYS[1])
-	var where := "aboard %s" % party.aboard.ship.name if party.aboard != null else "in the infirmary"
-	_write_stabilized(sim, party, "stabilized %s" % where)
+	var held_from := sim.day
+	var outcome := "stabilized in the infirmary"
+	if party.aboard != null:
+		party.route = [party.aboard] as Array[Trip]
+		held_from = party.aboard.arrive_day
+		outcome = "stabilized aboard %s, getting off at %s" % [party.aboard.ship.name, Fleet.target_name(party.aboard.to)]
+	party.stable_until = held_from + sim.rng.randi_range(Config.STABLE_DAYS[0], Config.STABLE_DAYS[1])
+	_write_stabilized(sim, party, outcome)
 
 
 static func _write_stabilized(sim: Sim, party: Party, outcome: String) -> void:
