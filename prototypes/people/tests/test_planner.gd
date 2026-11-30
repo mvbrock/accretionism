@@ -68,13 +68,6 @@ func test_no_route_returns_empty() -> void:
 	assert_true(Planner.plan(schedule, EARTH, 5.0, MOON, 1).is_empty(), "the only trip has left")
 
 
-func test_blocked_trip_skipped() -> void:
-	var blocked := _trip(EARTH, MARS, 1.0, 5.0)
-	blocked.blocked = true
-	var later := _trip(EARTH, MARS, 2.0, 9.0)
-	assert_true(Planner.plan(_schedule([blocked, later]), EARTH, 0.0, MARS, 1) == [later], "the blocked trip is passed over")
-
-
 func test_first_trip_kept() -> void:
 	var aboard := _trip(EARTH, MOON, 1.0, 4.0)
 	var moon_to_mars := _trip(MOON, MARS, 5.0, 9.0)

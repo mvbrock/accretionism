@@ -17,9 +17,8 @@ func _is_on_cycler(party: Party) -> bool:
 	return party.aboard == null and party.place is Cycler
 
 
-## A sim warmed up with no incidents. With them, a docking failure can close every
-## flyby that would put parties on a cycler by day 0, so the tests that need someone
-## on a cycler then use this one.
+## A sim warmed up with no incidents. With them, faults and emergencies can change
+## who is on a cycler by day 0, so the tests that need someone on a cycler use this one.
 func _quiet_sim() -> Sim:
 	return Sim.new(true, false)
 
@@ -175,20 +174,22 @@ func test_held_on_cycler_retries() -> void:
 		return
 	var cycler: Cycler = on_cycler.place
 	var from_cycler := sim.schedule.trips.filter(func(trip: Trip) -> bool: return is_same(trip.from, cycler))
+	Planner.cancel(on_cycler)
+	var booked_before := from_cycler.map(func(trip: Trip) -> int: return trip.booked)
 	for trip in from_cycler:
-		trip.blocked = true
+		trip.booked = trip.seats
 	sim.replan(on_cycler, on_cycler.destination, sim.day, "test")
 	var member := on_cycler.members[0]
-	assert_true(on_cycler.state == Party.State.HELD and on_cycler.route.is_empty(), "with every way off blocked it is HELD")
+	assert_true(on_cycler.state == Party.State.HELD and on_cycler.route.is_empty(), "with every way off full it is HELD")
 	assert_true(member.history.back().text == "No route available; waiting", "and says so")
 	assert_near(sim.progress(on_cycler), -1.0, 1e-9, "a HELD party with no route shows no progress")
 	var history_size := member.history.size()
 	sim.advance_to(sim.day + 3.0)
 	assert_true(on_cycler.state == Party.State.HELD and member.history.size() == history_size, "retrying without luck writes nothing")
-	for trip in from_cycler:
-		trip.blocked = false
+	for i in from_cycler.size():
+		from_cycler[i].booked = booked_before[i]
 	sim.advance_to(sim.day + 1.0)
-	assert_true(on_cycler.state == Party.State.TRAVELLING and not on_cycler.route.is_empty(), "once unblocked the daily retry finds a route")
+	assert_true(on_cycler.state == Party.State.TRAVELLING and not on_cycler.route.is_empty(), "once there is room the daily retry finds a route")
 	assert_true(member.history.back().cause == "route retry", "and writes that it did")
 
 

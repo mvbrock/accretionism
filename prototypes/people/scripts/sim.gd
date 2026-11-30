@@ -10,9 +10,6 @@ enum Order { ARRIVAL, DEPARTURE, TIMER, DAILY }
 ## The parties' own timers, each a field of Party holding the day it fires.
 ## A fired timer is reset to -INF, so a timer still set is a hold on its party.
 const _PARTY_TIMERS: Array[String] = ["arrived_until", "stable_until", "hospital_until", "exit_retry_at"]
-const _SHIP_TIMER := "docking_failure_until"
-## Ship timers sort after every party timer at the same instant.
-const _SHIP_TIMER_SEQ := 100000
 const _JOURNEY_START := "journey_start"
 
 var day := Config.WARMUP_START
@@ -24,7 +21,6 @@ var rng := RandomNumberGenerator.new()
 ## Called with `(sim, int_day)` once for each whole day crossed, after held
 ## parties retry their routes.
 var on_daily: Array[Callable] = []
-var docking_failure_until := {}
 var dispatcher: Dispatcher
 
 ## Schedule trips before this index have already departed.
@@ -158,14 +154,11 @@ func _timer_points(limit: float) -> Array[Dictionary]:
 			var fires_on: float = party.get(_PARTY_TIMERS[i])
 			if fires_on <= limit and fires_on > -INF:
 				points.append(_timer_point(party, _PARTY_TIMERS[i], fires_on, party.id * 10 + i + 1))
-	for ship in docking_failure_until:
-		if docking_failure_until[ship] <= limit:
-			points.append(_timer_point(ship, _SHIP_TIMER, docking_failure_until[ship], _SHIP_TIMER_SEQ + fleet.ships().find(ship)))
 	return points
 
 
-func _timer_point(subject: Variant, kind: String, fires_on: float, seq: int) -> Dictionary:
-	return {t = maxf(fires_on, day), order = Order.TIMER, seq = seq, kind = kind, subject = subject}
+func _timer_point(party: Party, kind: String, fires_on: float, seq: int) -> Dictionary:
+	return {t = maxf(fires_on, day), order = Order.TIMER, seq = seq, kind = kind, party = party}
 
 
 func _is_earlier(a: Dictionary, b: Dictionary) -> bool:
@@ -183,7 +176,7 @@ func _process(point: Dictionary) -> void:
 		Order.DEPARTURE:
 			_depart(point.trip, point.t)
 		Order.TIMER:
-			_fire_timer(point.subject, point.kind, point.t)
+			_fire_timer(point.party, point.kind, point.t)
 		Order.DAILY:
 			_new_day(point.t)
 
@@ -221,11 +214,6 @@ func _arrive(trip: Trip, t: float) -> void:
 			_ride_on(party, trip, next, t, "Staying aboard %s past %s: %s's %s emergency" % [
 				trip.ship.name, Fleet.target_name(trip.to), party.patient.full_name, Incidents.in_sentence(party.patient_condition)],
 				"medical emergency")
-		elif next != null and trip.docking_failure_on != null:
-			Planner.cancel(party)
-			_ride_on(party, trip, next, t, Malfunctions.ride_on_text(trip), Malfunctions.CAUSE)
-			party.route = [next] as Array[Trip]
-			party.state = Party.State.TRAVELLING
 		else:
 			_disembark(party, trip, t)
 
@@ -294,11 +282,7 @@ func _discharge(party: Party, t: float) -> void:
 	party.patient_condition = ""
 
 
-func _fire_timer(subject: Variant, kind: String, t: float) -> void:
-	if kind == _SHIP_TIMER:
-		docking_failure_until.erase(subject)
-		return
-	var party: Party = subject
+func _fire_timer(party: Party, kind: String, t: float) -> void:
 	if kind == _JOURNEY_START:
 		_not_started.erase(party)
 		_set_off(party, party.destination, t, "first journey")

@@ -77,10 +77,6 @@ const AGE_RISK_PER_YEAR := 0.02
 ## The chance an emergency is CRITICAL: the base, plus this for each year of age past the start year.
 const CRITICAL_BASE := 0.2
 const CRITICAL_PER_YEAR := 0.005
-const DOCKING_FAILURE_CHANCE := 0.003
 const LIFE_SUPPORT_CHANCE := 0.002
-## A cycler rolls docking failure only this many days before a flyby, so
-## roughly one flyby in ten is blocked.
-const CYCLER_DOCKING_WINDOW_DAYS := 25.0
 const STABLE_DAYS := [5, 20]
 const HOSPITAL_STAY_DAYS := [7, 21]

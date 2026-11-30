@@ -9,9 +9,6 @@ var depart_day: float
 var arrive_day: float
 var seats: int
 var booked := 0
-var blocked := false
-## The ship whose docking failure stops anyone getting off at this trip's arrival, or null.
-var docking_failure_on: Variant = null
 
 
 func _init(trip_ship: Transport, trip_from: Variant, trip_to: Variant, depart: float, arrive: float,
