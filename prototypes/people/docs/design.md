@@ -36,8 +36,7 @@ Find out whether a **big cast of passengers feels alive**. Passengers board and 
 | Tech | Godot 4.7, GDScript, in `prototypes/people`, set up the same way as the other prototypes |
 | World | A copy of transit's simulation core: orbits, cyclers, transport intercept, sim clock, units. Transit's diagram and dispatch UI are not copied |
 | Player | Watch only |
-| Malfunctions | The ship keeps its course. Only passengers' plans change |
-| Rescues | Use existing transports only. The dispatcher aims to keep one or two docked to every cycler |
+| Malfunctions | A life-support fault is the only malfunction. The ship keeps its course. Only passengers' plans change |
 | Progress | Measured by time (see Progress) |
 | Cast | 300 passengers, written out in `scripts/cast.gd` |
 | Settings | Every tunable is a constant in `scripts/config.gd`. No data files |
@@ -57,21 +56,14 @@ Transports run fixed services, assigned in `config.gd`:
 | **Shuttle** (Earth ↔ Moon) | Flies a local leg back and forth, waiting a fixed turnaround time at each end |
 | **Tender** (one planet) | Ferries passengers between its planet and cyclers. It leaves the planet so that it docks with the next cycler due to fly past, stays docked through the flyby, and then flies back to the planet |
 | **Express** (Earth ↔ Mars) | Flies directly between Earth and Mars, waiting a fixed turnaround at each end. These are few and small (see Capacity), so most travellers still ride cyclers |
-| **Standby** (one cycler) | Stays docked to a cycler for emergencies (see Standby and rescues) |
 
 All bodies and cyclers follow predictable paths, so the dispatcher can work out each service's trips, with exact departure and arrival times, ahead of time. It publishes a **schedule** of every ship trip, cycler legs included, covering a window of 800 days ahead of now. That is longer than one 780-day cycler cycle, so any trip a cycler can make has its tender connections in the schedule. As the clock moves forward, the dispatcher adds trips to the end. Route planning reads the schedule, and so does the detail panel when it shows a journey.
 
-### Standby and rescues
-
-The dispatcher aims to keep **at least one transport, ideally two, docked to every cycler** at all times as standby for emergencies. These are ordinary transports from the 30. Nothing special is added. How the dispatcher manages that, such as which transports stand by, how they rotate, and whether a tender doubles as standby through a flyby, is part of the dispatcher's design.
-
-A **rescue** happens when a party aboard a cycler mid-leg has to leave before the next flyby: a SERIOUS emergency, a CRITICAL patient whose stable period has ended, or a life-support fault. A docked standby transport undocks and flies them to the nearest body with a hospital (for an emergency) or the nearest body (for a life-support fault), judged by soonest arrival. Parties that don't fit in its seats wait for the next rescue trip. A party is never split. With no standby docked, the dispatcher may send any idle transport to intercept the cycler. A change of mind never triggers a rescue: it waits for the next flyby. History entries name the ship: "Evacuated from Aldrin V by Petrel".
-
-A rescue changes a transport's plans, never a cycler's course. A transport already in flight still keeps its destination.
+A party aboard a cycler mid-leg leaves only at a flyby, by tender. A transport already in flight keeps its destination.
 
 ### Fleet split
 
-Choosing how many transports run each service is left to the builder, as is the exact timing rule for tenders. The tender rule must make each flyby's tender meet its cycler and come back. All 30 transports split between shuttles, tenders, expresses and standby. The split must keep every route served and meet the standby aim as often as it can. `config.gd` sets the split.
+All 30 transports run services: 10 shuttles (5 based at Earth, 5 at the Moon), 14 tenders (7 at Earth, 7 at Mars) and 6 expresses (3 at Earth, 3 at Mars). The tender rule makes each flyby's tender meet its cycler and come back. `config.gd` sets the split.
 
 ### Capacity
 
@@ -149,8 +141,8 @@ A route is the chain of booked legs that reaches the destination soonest, read f
 
 - A party plans and books as one group.
 - When no route reaches the destination inside the schedule window, the party is HELD at its current place with the history entry "No route available; waiting". It tries again each day.
-- Re-planning starts from where the party is now. A party aboard a ship mid-leg has to stay on until that ship's next stop, unless it is rescued.
-- **Forced exits.** Some events force a party off at the next stop: a life-support fault, a SERIOUS emergency, or the end of a docking failure. When the stop is a flyby and no tender there has seats for the whole party, the party stays aboard to the next flyby that has room. The history entry says so: "Tenders full at Mars; staying aboard Aldrin II".
+- Re-planning starts from where the party is now. A party aboard a ship mid-leg has to stay on until that ship's next stop.
+- **Forced exits.** Two events force a party off: a life-support fault and a SERIOUS emergency. Aboard a transport, the party gets off at the trip's destination and re-plans. Aboard a cycler, it leaves at the next flyby with a tender that has seats for the whole party. When no tender at a flyby has room, the party stays aboard to the next flyby that has room. The history entry says so: "Tenders full at Mars; staying aboard Aldrin II". A forced exit from a cycler holds through later re-plans, such as a change of mind: the party still leaves at that flyby.
 
 ## Events
 
@@ -162,7 +154,7 @@ Each sim day, the sim runs these in order. Every event that changes a party writ
 | **Disembark** | A booked leg's leave time arrives | The party gets off at that place, transferring to the next leg or arriving |
 | **Change of mind** | Daily chance, set by the party's reasons | A new destination, picked from the other bodies, then re-planned. Entry: "Changed plans: heading to Mars instead" |
 | **Medical emergency** | Daily chance per condition, scaled up with age | See Medical emergencies |
-| **Ship malfunction** | Daily chance per ship | See Malfunctions |
+| **Life-support fault** | Daily chance per ship | See Malfunctions |
 | **New journey** | 10 days after a party arrives | See New journeys |
 
 Embark and disembark happen at exact times within the day, as the schedule gives them, so a fast clock never skips one. The other events roll once per sim day, and each rate is a per-day chance in `config.gd`.
@@ -170,21 +162,19 @@ Embark and disembark happen at exact times within the day, as the schedule gives
 ### Medical emergencies
 
 Every emergency is either SERIOUS or CRITICAL. There are no minor ones. When a condition causes one, its severity is rolled, with CRITICAL more likely at higher ages. The whole party is affected:
-- **SERIOUS:** the party re-routes to the nearest place with a hospital, judged by soonest arrival. It gets off at the next stop to do it, or is rescued if it is on a cycler mid-leg.
-- **CRITICAL:** the patient can't be moved. The party is HELD aboard and rides past its stops for a stable period of 5–20 days. When that ends, it re-routes to the nearest hospital. On a cycler the entry says "stabilized in the infirmary".
+- **SERIOUS:** the party re-routes to the nearest place with a hospital, judged by soonest arrival. At a body the hospital stay starts at once. Aboard a transport the party gets off at the trip's destination. On a cycler mid-leg the entry says "stabilized in the infirmary, leaving at the next flyby", and the party leaves at that flyby by tender to the hospital body it reaches soonest.
+- **CRITICAL:** the patient can't be moved. The party is HELD where it is for a stable period of 5–20 days. Aboard a transport, the period starts when the trip arrives, and the party is held at the stop it gets off at. At a body the hospital stay starts at once. On a cycler the entry says "stabilized in the infirmary". When the hold ends, the emergency is handled as SERIOUS.
 
 After a hospital stay (its length is set in `config.gd`), the party plans a route back to its previous destination. The patient's entry names the condition: "Cardiac event; re-routed to Luna for treatment". The other members' entries name the patient: "Re-routed to Luna: Dana Okafor's cardiac event".
 
 ### Malfunctions
 
-A malfunction strikes one ship and affects everyone aboard. It never changes the ship's course.
+The only malfunction is a **life-support fault**. It strikes one ship and affects everyone aboard. It never changes the ship's course.
 
-| Kind | Effect on passengers |
-|---|---|
-| **Docking failure** | Nobody can board or leave at the ship's next stop. Parties due off there stay aboard to the stop after it, and re-plan from there. Parties due to board there re-plan |
-| **Life-support fault** | Every party aboard gets off at the next stop and re-plans, even if that stop isn't on its route |
+- **On a transport**, every party aboard gets off at the trip's destination and re-plans, even if that stop isn't on its route.
+- **On a cycler**, every party aboard leaves at the next flyby with room, by tender, and re-plans from there.
 
-Malfunctions are rolled per ship each day. Each kind has its own chance in `config.gd`. Entries name the ship, like "Docking failure on Aldrin IV; staying aboard past Mars".
+A party holding for a CRITICAL emergency is not moved. Faults are rolled per ship each day, with the chance set in `config.gd`. Entries name the ship, like "Life-support fault on Aldrin IV; leaving via Mars".
 
 ## Progress
 
@@ -280,10 +270,8 @@ Following transit:
   - route planning: soonest arrival, full legs skipped, the connection time, a party booked together, HELD when no route exists
   - each event's effect, and its history entry for every member of the party
   - medical emergencies: only SERIOUS and CRITICAL, the stable period, and the trip back after hospital
-  - malfunction kinds
+  - life-support faults on transports and on cyclers
   - forced exits waiting for a tender with room
-  - rescues: a standby transport taking the right parties to the right body, the overflow waiting, and no party split
-  - how often each cycler goes without a standby ship
   - progress, including jumping back on a re-route
   - new journeys after arrival, with the cast staying at 300
   - the cast script: unique ids, every relationship pointing at a real passenger, every child in a party with a parent
@@ -293,7 +281,6 @@ Following transit:
 
 ## Left to the builder
 
-- How many transports run each service, and the tender timing rule (within the rules under Dispatcher).
 - Starting values for every rate, kept in `config.gd`. The aim is a handful of non-routine events per sim day across the cast, so that at 1 d/s something visibly happens every second or two.
 - The cast itself: names, ages, parties, relationships and flavor.
 - How a party's reasons combine into one change-of-mind chance.
