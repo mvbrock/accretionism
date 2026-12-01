@@ -162,7 +162,7 @@ Embark and disembark happen at exact times within the day, as the schedule gives
 ### Medical emergencies
 
 Every emergency is either SERIOUS or CRITICAL. There are no minor ones. When a condition causes one, its severity is rolled, with CRITICAL more likely at higher ages. The whole party is affected:
-- **SERIOUS:** the party re-routes to the nearest place with a hospital, judged by soonest arrival. At a body the hospital stay starts at once. Aboard a transport the party gets off at the trip's destination. On a cycler mid-leg the entry says "stabilized in the infirmary, leaving at the next flyby", and the party leaves at that flyby by tender to the hospital body it reaches soonest.
+- **SERIOUS:** the party re-routes to the nearest place with a hospital, judged by soonest arrival. At a body the hospital stay starts at once. Aboard a transport the party gets off at the trip's destination. On a cycler mid-leg the entry says "stabilized in the infirmary, leaving by the next tender with room", and the party leaves by the soonest-arriving route to a hospital body.
 - **CRITICAL:** the patient can't be moved. The party is HELD where it is for a stable period of 5–20 days. Aboard a transport, the period starts when the trip arrives, and the party is held at the stop it gets off at. At a body the hospital stay starts at once. On a cycler the entry says "stabilized in the infirmary". When the hold ends, the emergency is handled as SERIOUS.
 
 After a hospital stay (its length is set in `config.gd`), the party plans a route back to its previous destination. The patient's entry names the condition: "Cardiac event; re-routed to Luna for treatment". The other members' entries name the patient: "Re-routed to Luna: Dana Okafor's cardiac event".

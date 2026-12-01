@@ -50,7 +50,7 @@ static func send_to_hospital(sim: Sim, party: Party) -> void:
 	else:
 		hospital = _nearest_hospital(sim, party)
 	if _is_on_cycler(party):
-		_write_stabilized(sim, party, "stabilized in the infirmary, leaving at the next flyby")
+		_write_stabilized(sim, party, "stabilized in the infirmary, leaving by the next tender with room")
 	else:
 		_write_rerouted(sim, party, Fleet.target_name(hospital))
 	if _is_at_body(party):

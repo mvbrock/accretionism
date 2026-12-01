@@ -216,7 +216,7 @@ func test_critical_hold_end_on_cycler_leaves_at_the_next_flyby() -> void:
 	assert_true(party.aboard == null and is_same(party.place, trip.to) and party.state == Party.State.HELD, "it is held aboard the cycler")
 	sim.advance_to(party.stable_until + 0.001)
 	assert_true(party.state == Party.State.TRAVELLING and Malfunctions.exit_groups(sim, trip.to)[0].has(party.route[0]), "when the hold ends it leaves by the next tender")
-	assert_true(_entry_index(party, "%s emergency; stabilized in the infirmary, leaving at the next flyby" % CONDITION) != -1, "as a SERIOUS emergency does")
+	assert_true(_entry_index(party, "%s emergency; stabilized in the infirmary, leaving by the next tender with room" % CONDITION) != -1, "as a SERIOUS emergency does")
 
 
 func test_critical_on_cycler_is_stabilized_in_infirmary() -> void:
@@ -228,7 +228,7 @@ func test_critical_on_cycler_is_stabilized_in_infirmary() -> void:
 	sim.advance_to(party.stable_until + 0.01)
 	assert_true(party.stable_until == -INF and party.state == Party.State.TRAVELLING and not party.route.is_empty(), "when stable it is on its way off")
 	assert_true(Malfunctions.exit_groups(sim, party.place)[0].has(party.route[0]), "by a tender at the cycler's next flyby")
-	assert_true(_entry_index(party, "%s emergency; stabilized in the infirmary, leaving at the next flyby" % CONDITION) != -1, "the infirmary entry is written when it is stable")
+	assert_true(_entry_index(party, "%s emergency; stabilized in the infirmary, leaving by the next tender with room" % CONDITION) != -1, "the infirmary entry is written when it is stable")
 
 
 func test_serious_on_cycler_leaves_at_the_next_flyby() -> void:
@@ -237,7 +237,7 @@ func test_serious_on_cycler_leaves_at_the_next_flyby() -> void:
 	var cycler: Cycler = party.place
 	var patient := party.members[1]
 	Incidents.start_emergency(sim, party, patient, CONDITION, Incidents.Severity.SERIOUS)
-	var infirmary := "stabilized in the infirmary, leaving at the next flyby"
+	var infirmary := "stabilized in the infirmary, leaving by the next tender with room"
 	for member in party.members:
 		var expected := "%s emergency; %s" % [CONDITION, infirmary] if member == patient \
 				else "%s's heart condition emergency; %s" % [patient.full_name, infirmary]
